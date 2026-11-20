@@ -1,0 +1,14 @@
+[
+  {
+    "id": "AI-LAB",
+    "title": "AI lab",
+    "deadline": "2026-11-25T18:00:00+05:00",
+    "remainingMinutes": 180
+  },
+  {
+    "id": "ESSAY",
+    "title": "History essay",
+    "deadline": "2026-11-27T17:00:00+05:00",
+    "remainingMinutes": 90
+  }
+]

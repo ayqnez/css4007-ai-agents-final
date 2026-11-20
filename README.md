@@ -6,6 +6,30 @@
 
 Design, implement, test, and demonstrate an application powered by an LLM. You may choose any language, model provider, local model, or agent framework. You must understand and be able to explain your implementation. AI coding assistants are allowed; disclose their use.
 
+## Study Planner prototype
+
+Ask which assignments are due in a date range or how much work they represent. The CLI uses a local model to select a read-only lookup, checks the dates and displays results from [two fictional assignments](data/assignments.json). Deadlines use UTC+05:00. Scheduling free time belongs to the next milestone. [Project proposal](reports/proposal.md)
+
+The prototype requires Node.js 22+ and a running Ollama server. Install Ollama or use its standalone Windows package. If the server is already running, skip `ollama serve`. Otherwise, run it in a separate terminal. [Ollama setup](https://docs.ollama.com/windows)
+
+```sh
+ollama pull qwen3:8b
+npm start -- "List my assignments due from 2026-11-23 through 2026-11-29."
+npm start -- "How many minutes of work are due from 2026-11-23 through 2026-11-29?"
+npm test
+```
+
+The first lookup should find the AI lab (180 minutes) and the history essay (90 minutes). The second should return 270 minutes. Tests run offline using scripted replies. A live CLI run uses Ollama at `http://127.0.0.1:11434`.
+
+To use the portable copy prepared in this Windows checkout, run the following in PowerShell from the repository root whenever the local server is stopped. Then run the two `npm start` commands in another terminal.
+
+```powershell
+$env:OLLAMA_MODELS = (Resolve-Path .private/models).Path
+.\.private\runtime\ollama.exe serve
+```
+
+For other local setups, set `OLLAMA_BASE_URL`, `LLM_MODEL` and `LLM_TIMEOUT_MS` as needed. To load a configuration file, copy `.env.example` to `.env` and use `node --env-file=.env src/study-planner.mjs "How do I use Study Planner?"`.
+
 ## Choose a level
 
 | Level | What you build | Main requirements | Detailed instructions |
