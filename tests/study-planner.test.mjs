@@ -56,7 +56,7 @@ test('malformed arguments and unsupported tool calls stop before the follow-up',
     [lookup(), lookup()],
   ]) {
     const model = scripted({ text: '', toolCalls: calls });
-    await assert.rejects(answerQuestion('Look up my deadlines.', model), /two valid dates|Only one list_assignments/);
+    await assert.rejects(answerQuestion('Look up my deadlines.', model), /two valid dates|Only one registered tool call/);
   }
 });
 
@@ -64,4 +64,38 @@ test('unsupported follow-up output cannot invent records or run another tool', a
   const first = { text: '', toolCalls: [lookup()] };
   await assert.rejects(answerQuestion('List deadlines.', scripted(first, reply('Exam on Saturday.'))), /unsupported result format/);
   await assert.rejects(answerQuestion('List deadlines.', scripted(first, first)), /one-tool-call limit/);
+});
+
+const planCall = (from, through) => ({
+  text: '', toolCalls: [{ name: 'plan_study_sessions', arguments: { from, through } }],
+});
+
+test('planning tool uses all six available lab sessions and returns their times in order', async () => {
+  const requestPlan = async (_messages, tools) => {
+    assert.ok(tools.some(tool => tool.function.name === 'plan_study_sessions'));
+    return planCall('2026-11-23', '2026-11-25');
+  };
+  const answer = await answerQuestion('Plan my study sessions from 2026-11-23 through 2026-11-25.', requestPlan);
+  assert.match(answer, /Complete study plan/);
+  assert.match(answer, /180 minutes scheduled, 0 minutes unscheduled/);
+  const sessions = answer.split('\n').filter(line => line.startsWith('- '));
+  assert.equal(sessions.length, 6);
+  const sessionDates = sessions.map(line => line.match(/\b\d{2} Nov\b/)[0]);
+  assert.deepEqual(sessionDates, ['23 Nov', '23 Nov', '24 Nov', '24 Nov', '25 Nov', '25 Nov']);
+  assert.ok(sessions.every(line => /\d{2}:\d{2}.*AI lab \(AI-LAB\), 30 minutes/.test(line)));
+});
+
+test('a shorter window shows the checked partial plan and the missing lab time', async () => {
+  const model = scripted(planCall('2026-11-24', '2026-11-25'));
+  const answer = await answerQuestion('Plan my study sessions from 2026-11-24 through 2026-11-25.', model);
+  assert.match(answer, /Partial study plan/);
+  assert.match(answer, /120 minutes scheduled, 60 minutes unscheduled/);
+  assert.match(answer, /AI lab \(AI-LAB\) still needs 60 minutes/);
+});
+
+test('an empty planning window reports zero work, and an invalid one is rejected', async () => {
+  const empty = await answerQuestion('Plan the weekend.', scripted(planCall('2026-11-28', '2026-11-29')));
+  assert.match(empty, /0 minutes scheduled, 0 minutes unscheduled/);
+  assert.match(empty, /No assignments are due/);
+  await assert.rejects(answerQuestion('Plan my studies.', scripted(planCall('2026-11-29', '2026-11-28'))), /two valid dates/);
 });

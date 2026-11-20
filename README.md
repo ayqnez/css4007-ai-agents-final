@@ -8,7 +8,7 @@ Design, implement, test, and demonstrate an application powered by an LLM. You m
 
 ## Study Planner prototype
 
-Ask which assignments are due in a date range or how much work they represent. The CLI uses a local model to select a read-only lookup, checks the dates and displays results from [two fictional assignments](data/assignments.json). Deadlines use UTC+05:00. Scheduling free time belongs to the next milestone. [Project proposal](reports/proposal.md)
+Ask for deadlines, total workload or a study schedule. Give a start date and an end date. The planner includes assignments due in that range and uses free time within the same range. Both dates are inclusive and use the student's UTC+05:00 calendar. The demo uses a fictional student's [assignments](data/assignments.json) and [free slots](data/availability.json).
 
 The prototype requires Node.js 22+ and a running Ollama server. Install Ollama or use its standalone Windows package. If the server is already running, skip `ollama serve`. Otherwise, run it in a separate terminal. [Ollama setup](https://docs.ollama.com/windows)
 
@@ -16,12 +16,21 @@ The prototype requires Node.js 22+ and a running Ollama server. Install Ollama o
 ollama pull qwen3:8b
 npm start -- "List my assignments due from 2026-11-23 through 2026-11-29."
 npm start -- "How many minutes of work are due from 2026-11-23 through 2026-11-29?"
+npm start -- "Make a study schedule from 2026-11-23 through 2026-11-25."
+npm start -- "Make a study schedule from 2026-11-24 through 2026-11-25."
 npm test
 ```
 
-The first lookup should find the AI lab (180 minutes) and the history essay (90 minutes). The second should return 270 minutes. Tests run offline using scripted replies. A live CLI run uses Ollama at `http://127.0.0.1:11434`.
+The full-week lookup finds the AI lab (180 minutes) and the history essay (90 minutes), for a total of 270 minutes. The two schedule requests illustrate what happens when the available time changes.
 
-To use the portable copy prepared in this Windows checkout, run the following in PowerShell from the repository root whenever the local server is stopped. Then run the two `npm start` commands in another terminal.
+| Planning window | Free time before the lab deadline | Expected result |
+|---|---|---|
+| 23–25 November | Six half-hour slots | Complete. All 180 minutes fit. |
+| 24–25 November | Four half-hour slots | Partial. The plan covers 120 minutes and shows the remaining 60 minutes for the lab. |
+
+Ollama selects the operation and supplies its dates. For a scheduling request, JavaScript assigns the earliest available slots to work with the nearest deadline. Each slot serves one assignment. Its last session can be shorter than 30 minutes if less work remains. A separate checker verifies the proposed sessions and counts the minutes left for each assignment before the CLI displays the result. Tests run offline. A live CLI run uses Ollama at `http://127.0.0.1:11434`. [Project proposal](reports/proposal.md)
+
+To use the portable copy prepared in this Windows checkout, run the following in PowerShell from the repository root whenever the local server is stopped. Then run the example requests in another terminal.
 
 ```powershell
 $env:OLLAMA_MODELS = (Resolve-Path .private/models).Path

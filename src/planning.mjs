@@ -1,0 +1,148 @@
+import assignmentData from '../data/assignments.json' with { type: 'json' };
+import availabilityData from '../data/availability.json' with { type: 'json' };
+
+const MINUTE = 60_000;
+const SLOT_MINUTES = 30;
+
+function isDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value + 'T');
+}
+
+function dateRange(range) {
+  if (!range || !isDate(range.from) || !isDate(range.through) || range.from > range.through ||
+      Object.keys(range).some(key => key !== 'from' && key !== 'through')) {
+    throw new Error('Lookup needs two valid dates (from and through) in chronological order.');
+  }
+  const midnight = 'T00:00:00+05:00';
+  return {start: Date.parse(range.from + midnight), end: Date.parse(range.through + midnight) + 24 * 60 * MINUTE};
+}
+
+function timestamp(value) {
+  const pattern = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+  if (typeof value !== 'string' || !pattern.test(value) || !isDate(value.slice(0, 10))) return NaN;
+  return Date.parse(value);
+}
+
+function indexRows(rows, kind, validate) {
+  if (!Array.isArray(rows)) throw new Error(`Expected an array of ${kind} records.`);
+  const indexed = new Map();
+  for (const row of rows) {
+    if (typeof row?.id !== 'string' || !row.id.trim() || indexed.has(row.id) || !validate(row)) {
+      throw new Error(`Invalid or duplicate ${kind} record (${row?.id ?? 'missing ID'}).`);
+    }
+    indexed.set(row.id, row);
+  }
+  return indexed;
+}
+
+function indexAssignments(assignments) {
+  return indexRows(assignments, 'assignment', row =>
+    typeof row.title === 'string' && row.title.trim() && Number.isFinite(timestamp(row.deadline)) &&
+    Number.isSafeInteger(row.remainingMinutes) && row.remainingMinutes >= 0
+  );
+}
+
+function indexSlots(slots) {
+  return indexRows(slots, 'availability slot', row =>
+    timestamp(row.end) - timestamp(row.start) === SLOT_MINUTES * MINUTE
+  );
+}
+
+export function listAssignments(range) {
+  const {start, end} = dateRange(range);
+  return [...indexAssignments(assignmentData).values()]
+    .filter(row => row.remainingMinutes > 0 && Date.parse(row.deadline) >= start && Date.parse(row.deadline) < end)
+    .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))
+    .map(row => ({...row}));
+}
+
+export function getAvailability(range) {
+  const {start, end} = dateRange(range);
+  return [...indexSlots(availabilityData).values()]
+    .filter(slot => Date.parse(slot.start) >= start && Date.parse(slot.end) <= end)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    .map(slot => ({...slot}));
+}
+
+export function checkPlan(assignments, slots, proposed) {
+  const tasks = indexAssignments(assignments);
+  const available = indexSlots(slots);
+  const outstanding = new Map(assignments.map(task => [task.id, task.remainingMinutes]));
+  const conflicts = [];
+  const candidates = [];
+
+  if (!Array.isArray(proposed)) {
+    conflicts.push({reason: 'malformed_session', index: null});
+  } else {
+    for (const [index, pair] of proposed.entries()) {
+      if (typeof pair?.assignmentId !== 'string' || typeof pair.slotId !== 'string' ||
+          Object.keys(pair).some(key => key !== 'assignmentId' && key !== 'slotId')) {
+        conflicts.push({reason: 'malformed_session', index});
+      } else if (!tasks.has(pair.assignmentId)) {
+        conflicts.push({reason: 'unknown_assignment', index});
+      } else if (!available.has(pair.slotId)) {
+        conflicts.push({reason: 'unknown_slot', index});
+      } else {
+        candidates.push({index, task: tasks.get(pair.assignmentId), slot: available.get(pair.slotId)});
+      }
+    }
+  }
+
+  // The caller supplies IDs. Reconstruct times and credit from the source records.
+  candidates.sort((a, b) => Date.parse(a.slot.start) - Date.parse(b.slot.start));
+  const sessions = [];
+  const usedSlots = new Set();
+  let previousEnd = -Infinity;
+  for (const {index, task, slot} of candidates) {
+    const left = outstanding.get(task.id);
+    const minutes = Math.min(SLOT_MINUTES, left);
+    const start = Date.parse(slot.start);
+    const end = start + minutes * MINUTE;
+    if (usedSlots.has(slot.id)) {
+      conflicts.push({reason: 'reused_slot', index});
+    } else if (left === 0) {
+      conflicts.push({reason: 'excess_work', index});
+    } else if (end > Date.parse(task.deadline)) {
+      conflicts.push({reason: 'after_deadline', index});
+    } else if (start < previousEnd) {
+      conflicts.push({reason: 'overlap', index});
+    } else {
+      sessions.push({
+        assignmentId: task.id, slotId: slot.id, title: task.title, start: slot.start,
+        end: minutes === SLOT_MINUTES ? slot.end : new Date(end).toISOString(), minutes,
+      });
+      outstanding.set(task.id, left - minutes);
+      usedSlots.add(slot.id);
+      previousEnd = end;
+    }
+  }
+
+  const remaining = [...outstanding]
+    .filter(([, minutes]) => minutes > 0)
+    .map(([assignmentId, minutes]) => ({assignmentId, minutes}));
+  const status = conflicts.length ? 'invalid' : remaining.length ? 'partial' : 'complete';
+  return {status, sessions, remaining, conflicts};
+}
+
+export function buildPlan(assignments, slots) {
+  const tasks = [...indexAssignments(assignments).values()]
+    .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))
+    .map(task => ({...task}));
+  const available = [...indexSlots(slots).values()].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const proposed = [];
+  let previousEnd = -Infinity;
+  for (const slot of available) {
+    const start = Date.parse(slot.start);
+    if (start < previousEnd) continue;
+    const task = tasks.find(row => row.remainingMinutes > 0 &&
+      start + Math.min(SLOT_MINUTES, row.remainingMinutes) * MINUTE <= Date.parse(row.deadline));
+    if (!task) continue;
+    const minutes = Math.min(SLOT_MINUTES, task.remainingMinutes);
+    proposed.push({assignmentId: task.id, slotId: slot.id});
+    task.remainingMinutes -= minutes;
+    previousEnd = start + minutes * MINUTE;
+  }
+  return checkPlan(assignments, slots, proposed);
+}
