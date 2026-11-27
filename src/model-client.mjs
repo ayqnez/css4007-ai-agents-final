@@ -20,7 +20,9 @@ function parseReply(payload) {
     return {name: fn.name, arguments: fn.arguments};
   });
   if (!message.content.trim() && !toolCalls.length) {
-    throw new Error('Ollama returned neither text nor tool calls.');
+    const error = new Error('Ollama returned neither text nor tool calls.');
+    error.code = 'empty_reply';
+    throw error;
   }
   return {text: message.content, toolCalls};
 }

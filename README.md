@@ -8,7 +8,7 @@ Design, implement, test, and demonstrate an application powered by an LLM. You m
 
 ## Study Planner prototype
 
-Ask for deadlines, total workload or a study schedule. Give a start date and an end date. The planner includes assignments due in that range and uses free time within the same range. Both dates are inclusive and use the student's UTC+05:00 calendar. The demo uses a fictional student's [assignments](data/assignments.json) and [free slots](data/availability.json).
+Ask for deadlines, total workload, available study time or a study schedule. Give a start date and an end date. The planner includes assignments due in that range and uses free time within the same range. Both dates are inclusive and use the student's UTC+05:00 calendar. The demo uses a fictional student's [assignments](data/assignments.json) and [free slots](data/availability.json).
 
 The prototype requires Node.js 22+ and a running Ollama server. Install Ollama or use its standalone Windows package. If the server is already running, skip `ollama serve`. Otherwise, run it in a separate terminal. [Ollama setup](https://docs.ollama.com/windows)
 
@@ -16,6 +16,7 @@ The prototype requires Node.js 22+ and a running Ollama server. Install Ollama o
 ollama pull qwen3:8b
 npm start -- "List my assignments due from 2026-11-23 through 2026-11-29."
 npm start -- "How many minutes of work are due from 2026-11-23 through 2026-11-29?"
+npm start -- "Which study slots are free from 2026-11-24 through 2026-11-25?"
 npm start -- "Make a study schedule from 2026-11-23 through 2026-11-25."
 npm start -- "Make a study schedule from 2026-11-24 through 2026-11-25."
 npm test
@@ -28,7 +29,30 @@ The full-week lookup finds the AI lab (180 minutes) and the history essay (90 mi
 | 23–25 November | Six half-hour slots | Complete. All 180 minutes fit. |
 | 24–25 November | Four half-hour slots | Partial. The plan covers 120 minutes and shows the remaining 60 minutes for the lab. |
 
-Ollama selects the operation and supplies its dates. For a scheduling request, JavaScript assigns the earliest available slots to work with the nearest deadline. Each slot serves one assignment. Its last session can be shorter than 30 minutes if less work remains. A separate checker verifies the proposed sessions and counts the minutes left for each assignment before the CLI displays the result. Tests run offline. A live CLI run uses Ollama at `http://127.0.0.1:11434`. [Project proposal](reports/proposal.md)
+Ollama chooses tools and receives their results during the request. For a study schedule, it retrieves assignments and free slots for the same dates, then asks the checker to evaluate a plan. The default schedule assigns the earliest available slots to work with the nearest deadline. Each slot serves one assignment. Its final session can be shorter than 30 minutes. The CLI displays the sessions and outstanding minutes from the checker. Tests run offline. A live CLI run uses Ollama at `http://127.0.0.1:11434`. [Project proposal](reports/proposal.md)
+
+### Week 13 tool permissions
+
+| Model-callable tool | Allowed input | Permitted operation |
+|---|---|---|
+| `list_assignments` | `from`, `through` as inclusive calendar dates | Read outstanding assignments from the fixed demo dataset. |
+| `get_availability` | The same date format | Read free half-hour slots from the fixed availability dataset. |
+| `check_plan` | `{"strategy":"earliest_deadline"}` | Build a schedule from the two snapshots using the supported deadline-first policy, then check its sessions and remaining minutes. |
+| `check_candidate` | A `sessions` array of up to 128 `assignmentId` and `slotId` pairs | Evaluate the specified allocation against the same snapshots. |
+
+The first successful lookup fixes the date range for the request. The dispatcher enforces the tool names, input shapes and lookup prerequisites in code. All four operations are read-only. Calendar edits, shell commands and arbitrary file access are outside the tool permissions. The controller allows up to eight model turns and twelve tool calls per question. [Dispatcher and tool schemas](src/planner-tools.mjs)
+
+### Reproduce the Week 13 demonstration
+
+Run this command from the repository root with the local model running.
+
+```sh
+node src/study-planner.mjs --trace "Make a study schedule from 2026-11-24 through 2026-11-25."
+```
+
+The answer goes to standard output. Each line of the trace on standard error is a JSON object. In the recorded run, Qwen3 requested the lab and its four free slots in the first turn. In the second turn, it selected `check_plan` with the `earliest_deadline` strategy. The checker returned 120 scheduled minutes and 60 minutes outstanding for the lab. [Recorded live trace](reports/week-13-trace.jsonl) · [Week 13 report](reports/week-13.md)
+
+To check a student's own choice, try `Check my proposed allocation from 2026-11-24 through 2026-11-25: AI-LAB in TUE-1 only.` The checked candidate contains one 30-minute session and leaves 150 minutes of the lab outstanding.
 
 To use the portable copy prepared in this Windows checkout, run the following in PowerShell from the repository root whenever the local server is stopped. Then run the example requests in another terminal.
 

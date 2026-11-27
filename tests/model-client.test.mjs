@@ -58,7 +58,7 @@ test('rejects malformed, empty, or truncated replies before they reach the agent
   const cases = [
     [new Response('{'), /invalid JSON/],
     [Response.json({done: true}), /invalid assistant message/],
-    [Response.json(reply(' ')), /neither text nor tool calls/],
+    [Response.json(reply(' ')), {code: 'empty_reply', message: /neither text nor tool calls/}],
     [Response.json({...reply('unfinished'), done_reason: 'length'}), /incomplete/],
     [Response.json({...reply('unfinished'), done: false}), /incomplete/],
     [Response.json(reply('', {tool_calls: {}})), /invalid tool-call list/],

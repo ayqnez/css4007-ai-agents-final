@@ -4,7 +4,7 @@ import availabilityData from '../data/availability.json' with { type: 'json' };
 const MINUTE = 60_000;
 const SLOT_MINUTES = 30;
 
-function isDate(value) {
+export function isDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value + 'T');
