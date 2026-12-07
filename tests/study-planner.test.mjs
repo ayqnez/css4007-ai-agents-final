@@ -101,8 +101,8 @@ test('a model can read availability first and request a schedule using both obse
     }
     if (last.tool_name === 'list_assignments') {
       assert.ok(tools.some(tool => tool.function.name === 'check_plan'));
-      assert.equal(JSON.parse(last.content)[0].id, 'AI-LAB');
-      const slots = JSON.parse(observations[0].content);
+      assert.equal(JSON.parse(last.content).records[0].id, 'AI-LAB');
+      const slots = JSON.parse(observations[0].content).records;
       assert.equal(slots.length, 6);
       return call(check());
     }
@@ -253,7 +253,8 @@ test('malformed lookup arguments and unauthorized tools stop before another mode
     const model = async () => { turns++; return call(requested); };
     await assert.rejects(answerQuestion('Look up my deadlines.', model, { onTrace: e => trace.push(e) }));
     assert.equal(turns, 1);
-    assert.equal(trace.at(-1).reason, 'tool_error');
+    const expected = requested.name === 'delete_assignment' ? 'unauthorized_tool' : 'tool_error';
+    assert.equal(trace.at(-1).reason, expected);
     assert.equal(trace.filter(e => e.event === 'tool').length, 0);
     assert.doesNotMatch(JSON.stringify(trace), /someone else/);
   }

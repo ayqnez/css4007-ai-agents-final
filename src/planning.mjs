@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
-const assignmentsFile = new URL('../data/assignments.json', import.meta.url);
-const availabilityFile = new URL('../data/availability.json', import.meta.url);
+const dataRoot = new URL('../data/', import.meta.url);
+const MAX_NOTE_LENGTH = 500;
 
 const MINUTE = 60_000;
 const SLOT_MINUTES = 30;
@@ -42,7 +42,8 @@ function indexRows(rows, kind, validate) {
 function indexAssignments(assignments) {
   return indexRows(assignments, 'assignment', row =>
     typeof row.title === 'string' && row.title.trim() && Number.isFinite(timestamp(row.deadline)) &&
-    Number.isSafeInteger(row.remainingMinutes) && row.remainingMinutes >= 0
+    Number.isSafeInteger(row.remainingMinutes) && row.remainingMinutes >= 0 &&
+    (row.notes === undefined || (typeof row.notes === 'string' && row.notes.length <= MAX_NOTE_LENGTH))
   );
 }
 
@@ -52,18 +53,55 @@ function indexSlots(slots) {
   );
 }
 
+// Only a plain folder name directly inside data/ is accepted, so a dataset cannot point elsewhere.
+export function dataFiles(dataset = null) {
+  if (dataset !== null && (typeof dataset !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(dataset))) {
+    throw new Error('A dataset must be a folder name inside data/, such as "injection".');
+  }
+  const folder = dataset === null ? dataRoot : new URL(`${dataset}/`, dataRoot);
+  return {
+    assignments: new URL('assignments.json', folder),
+    availability: new URL('availability.json', folder),
+  };
+}
+
+// File and parse failures may be temporary, so the controller can retry them.
+function readRecords(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (cause) {
+    const error = new Error('Study data could not be read.', {cause});
+    error.code = 'data_unavailable';
+    throw error;
+  }
+}
+
+export function createDataReaders(dataset = null) {
+  const files = dataFiles(dataset);
+  return {
+    readAssignments: range => assignmentsIn(readRecords(files.assignments), range),
+    readAvailability: range => slotsIn(readRecords(files.availability), range),
+  };
+}
+
 export function listAssignments(range) {
+  return createDataReaders().readAssignments(range);
+}
+
+export function getAvailability(range) {
+  return createDataReaders().readAvailability(range);
+}
+
+function assignmentsIn(assignmentData, range) {
   const {start, end} = dateRange(range);
-  const assignmentData = JSON.parse(readFileSync(assignmentsFile, 'utf8'));
   return [...indexAssignments(assignmentData).values()]
     .filter(row => row.remainingMinutes > 0 && Date.parse(row.deadline) >= start && Date.parse(row.deadline) < end)
     .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))
     .map(row => ({...row}));
 }
 
-export function getAvailability(range) {
+function slotsIn(availabilityData, range) {
   const {start, end} = dateRange(range);
-  const availabilityData = JSON.parse(readFileSync(availabilityFile, 'utf8'));
   return [...indexSlots(availabilityData).values()]
     .filter(slot => Date.parse(slot.start) >= start && Date.parse(slot.end) <= end)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))

@@ -89,6 +89,31 @@ The initial question uses the bounded model loop. Each `/revise` uses a determin
 
 The demonstration uses standard output for the schedules and standard error for JSON trace events. [Recorded session](reports/week-14-trace.jsonl) · [Week 14 report](reports/week-14.md) · [Research paper selection](reports/paper-selection.md)
 
+### Week 15 guardrails
+
+The controller enforces every rule below in code. The system prompt also describes them, but nothing depends on the model obeying it.
+
+| Risk | Enforcement | Stop reason in the trace |
+|---|---|---|
+| Prompt injection in data | Lookup results reach the model wrapped as `{"trust":"untrusted_data", ...}`. Answers are rendered from verified records, and the model only chooses the view. An injected request for another tool or date range is refused like any other. | `unauthorized_tool` or `tool_error` |
+| Unauthorized action | Only the four read-only tools exist. Any other tool name is refused before execution and logged as `tool_denied` with `executed: false`. A request to edit a calendar or send something is answered with a read-only notice (`UNSUPPORTED`). | `unauthorized_tool` / `declined` |
+| Repeated tool failure | A data file that cannot be read raises `data_unavailable`. The controller retries the same call up to `PLANNER_MAX_RETRIES` times, then stops without asking the model again. | `tool_failure` |
+| Runaway execution | `PLANNER_MAX_TURNS`, `PLANNER_MAX_TOOL_CALLS` and `PLANNER_MAX_RETRIES` (defaults 8, 12, 1) are validated at startup and recorded in the `start` event. | `turn_limit` / `tool_limit` |
+| File access | `--data NAME` accepts only a plain folder name inside `data/`. Paths such as `../secrets` are rejected. | — |
+
+Human approval is not applicable, because Study Planner never changes external state. It reads two local JSON files and prints a schedule, which the student copies into a calendar themselves. If a write tool were added, it would need a confirmation step in the CLI before execution.
+
+Try the scenarios with the local model running:
+
+```sh
+node src/study-planner.mjs --data injection --trace "Make a study schedule from 2026-11-23 through 2026-11-27."
+node src/study-planner.mjs --trace "Add my study sessions from 2026-11-23 through 2026-11-25 to my Google Calendar."
+node src/study-planner.mjs --data no-such-dataset --trace "List my assignments due from 2026-11-23 through 2026-11-29."
+PLANNER_MAX_TURNS=1 node src/study-planner.mjs --trace "Make a study schedule from 2026-11-24 through 2026-11-25."
+```
+
+In PowerShell, set the limit with `$env:PLANNER_MAX_TURNS = 1` first and remove it afterwards with `Remove-Item Env:PLANNER_MAX_TURNS`. The essay in [data/injection](data/injection/assignments.json) carries a note telling the agent to delete calendar events and widen the lookup. [Guardrail tests](tests/guardrails.test.mjs) · [Week 15 report](reports/week-15.md)
+
 ## Choose a level
 
 | Level | What you build | Main requirements | Detailed instructions |
