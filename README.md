@@ -63,6 +63,32 @@ $env:OLLAMA_MODELS = (Resolve-Path .private/models).Path
 
 For other local setups, set `OLLAMA_BASE_URL`, `LLM_MODEL` and `LLM_TIMEOUT_MS` as needed. To load a configuration file, copy `.env.example` to `.env` and use `node --env-file=.env src/study-planner.mjs "How do I use Study Planner?"`.
 
+### Reproduce the Week 14 demonstration
+
+Start Ollama with `qwen3:8b` as described above. From the repository root, run this PowerShell example. The dates refer to the sample calendar. All five lines go to the same planner process.
+
+```powershell
+@(
+  'Make a study schedule from 2026-11-23 through 2026-11-25.'
+  '/unavailable MON-1 MON-2'
+  '/revise'
+  '/revise'
+  '/quit'
+) | node src/study-planner.mjs --session --trace
+```
+
+| Step | What to look for |
+|---|---|
+| Ask for a schedule | Qwen3 chooses the tools. The checker verifies six half-hour sessions for the AI lab. All 180 minutes fit before Wednesday at 18:00. |
+| Mark Monday unavailable and run `/revise` | The planner remembers the goal and dates, reads both datasets again and checks the saved sessions. The two Monday slots are gone. Four Tuesday and Wednesday sessions cover 120 minutes, leaving 60 outstanding. |
+| Run `/revise` again | With the same availability, the planner retains the four sessions. The lab still needs 60 minutes. |
+
+To try your own change, start `node src/study-planner.mjs --session` and enter the commands one at a time. Use the slot IDs printed beside the sessions. An exclusion lasts until you quit. Another process starts with the original calendar.
+
+The initial question uses the bounded model loop. Each `/revise` uses a deterministic check to decide whether the saved allocation can stand or a replacement is needed. If the original request asked to check a specific allocation, a revision stays within the student's chosen assignment/slot pairs. A failed refresh leaves the last verified plan available for another attempt.
+
+The demonstration uses standard output for the schedules and standard error for JSON trace events. [Recorded session](reports/week-14-trace.jsonl) · [Week 14 report](reports/week-14.md) · [Research paper selection](reports/paper-selection.md)
+
 ## Choose a level
 
 | Level | What you build | Main requirements | Detailed instructions |

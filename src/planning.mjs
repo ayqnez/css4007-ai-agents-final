@@ -1,5 +1,7 @@
-import assignmentData from '../data/assignments.json' with { type: 'json' };
-import availabilityData from '../data/availability.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
+
+const assignmentsFile = new URL('../data/assignments.json', import.meta.url);
+const availabilityFile = new URL('../data/availability.json', import.meta.url);
 
 const MINUTE = 60_000;
 const SLOT_MINUTES = 30;
@@ -10,7 +12,7 @@ export function isDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value + 'T');
 }
 
-function dateRange(range) {
+export function dateRange(range) {
   if (!range || !isDate(range.from) || !isDate(range.through) || range.from > range.through ||
       Object.keys(range).some(key => key !== 'from' && key !== 'through')) {
     throw new Error('Lookup needs two valid dates (from and through) in chronological order.');
@@ -52,6 +54,7 @@ function indexSlots(slots) {
 
 export function listAssignments(range) {
   const {start, end} = dateRange(range);
+  const assignmentData = JSON.parse(readFileSync(assignmentsFile, 'utf8'));
   return [...indexAssignments(assignmentData).values()]
     .filter(row => row.remainingMinutes > 0 && Date.parse(row.deadline) >= start && Date.parse(row.deadline) < end)
     .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))
@@ -60,6 +63,7 @@ export function listAssignments(range) {
 
 export function getAvailability(range) {
   const {start, end} = dateRange(range);
+  const availabilityData = JSON.parse(readFileSync(availabilityFile, 'utf8'));
   return [...indexSlots(availabilityData).values()]
     .filter(slot => Date.parse(slot.start) >= start && Date.parse(slot.end) <= end)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))

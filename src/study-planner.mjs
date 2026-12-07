@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { complete } from './model-client.mjs';
 import { isDate } from './planning.mjs';
 import { createToolSession, plannerTools } from './planner-tools.mjs';
+import { createSessionMemory } from './planner-session.mjs';
 
 const buildCall = 'check_plan with exactly {"strategy":"earliest_deadline"}';
 const instructions = [
@@ -16,7 +17,7 @@ const localTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: '+05:00', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 });
 
-function renderPlan(plan, assignments, range) {
+function renderPlan(plan, assignments, range, showSlotIds) {
   if (plan.status !== 'complete' && plan.status !== 'partial') {
     throw new Error('The schedule failed verification.');
   }
@@ -30,7 +31,8 @@ function renderPlan(plan, assignments, range) {
   if (!assignments.length) lines.push('No assignments are due in this range.');
   for (const session of plan.sessions) {
     const time = localTime.formatRange(new Date(session.start), new Date(session.end));
-    lines.push(`- ${time} | ${session.title} (${session.assignmentId}), ${session.minutes} minutes`);
+    const slot = showSlotIds ? ` [${session.slotId}]` : '';
+    lines.push(`- ${time} | ${session.title} (${session.assignmentId}), ${session.minutes} minutes${slot}`);
   }
   for (const item of plan.remaining) {
     const assignment = assignments.find(record => record.id === item.assignmentId);
@@ -39,7 +41,7 @@ function renderPlan(plan, assignments, range) {
   return lines.join('\n');
 }
 
-function renderAnswer(text, { range: dates, assignments, slots, plan }) {
+function renderAnswer(text, { range: dates, assignments, slots, plan }, showSlotIds = false) {
   const view = text.trim().toUpperCase();
   if (!dates && view === 'HELP') {
     return 'I can list assignment deadlines, total the remaining minutes, show free slots and schedule work. Ask about a date range, such as 2026-11-23 through 2026-11-29.';
@@ -50,7 +52,7 @@ function renderAnswer(text, { range: dates, assignments, slots, plan }) {
   if (!dates) throw new Error('An answer needs an observed tool result.');
   const range = `${dates.from} through ${dates.through}`;
   if (plan?.status === 'complete' || plan?.status === 'partial') {
-    return renderPlan(plan, assignments, range);
+    return renderPlan(plan, assignments, range, showSlotIds);
   }
   if (view === 'CONFLICTS' && plan?.status === 'invalid') {
     return [
@@ -130,7 +132,21 @@ function traceArguments(name, args, state) {
   })) };
 }
 
-export async function answerQuestion(question, model = complete, { maxTurns = 8, maxToolCalls = 12, onTrace } = {}) {
+export function answerQuestion(question, model = complete, options = {}) {
+  return runQuestion(question, model, options, createToolSession());
+}
+
+export function createPlannerSession(model = complete, options = {}) {
+  return createSessionMemory({
+    askQuestion: (question, tools) => runQuestion(question, model, options, tools, true),
+    renderPlan: state => renderAnswer('PLAN', state, true),
+    readAssignments: options.readAssignments,
+    readAvailability: options.readAvailability,
+    onTrace: options.onTrace,
+  });
+}
+
+async function runQuestion(question, model, { maxTurns = 8, maxToolCalls = 12, onTrace }, session, showSlotIds = false) {
   let turns = 0;
   let toolCalls = 0;
   let reason = 'invalid_input';
@@ -145,7 +161,6 @@ export async function answerQuestion(question, model = complete, { maxTurns = 8,
     // A recovery prompt can point to dates the student already supplied.
     const writtenDates = (goal.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []).filter(isDate);
     const hasWrittenRange = writtenDates.length === 2 && writtenDates[0] <= writtenDates[1];
-    const session = createToolSession();
     const messages = [{ role: 'user', content: goal }];
     let retriedStrategy = false;
     let retriedEmptyReply = false;
@@ -197,7 +212,7 @@ export async function answerQuestion(question, model = complete, { maxTurns = 8,
         if ((oneLookup && requestedOtherLookup) || initialRecovery === 'lookup') {
           throw new Error('The model requested a lookup but supplied no tool call.');
         }
-        const answer = renderAnswer(reply.text, session.state);
+        const answer = renderAnswer(reply.text, session.state, showSlotIds);
         reason = 'finished';
         return answer;
       }
@@ -237,7 +252,7 @@ export async function answerQuestion(question, model = complete, { maxTurns = 8,
       }
       const after = session.state;
       if (after.plan?.status === 'complete' || after.plan?.status === 'partial') {
-        const answer = renderAnswer('PLAN', after);
+        const answer = renderAnswer('PLAN', after, showSlotIds);
         reason = 'finished';
         return answer;
       }
@@ -251,11 +266,21 @@ export async function answerQuestion(question, model = complete, { maxTurns = 8,
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  const trace = args[0] === '--trace';
+  let trace = false;
+  let interactive = false;
   try {
-    if (trace) args.shift();
+    while (args[0] === '--trace' || args[0] === '--session') {
+      if (args.shift() === '--trace') trace = true;
+      else interactive = true;
+    }
     const onTrace = trace ? event => console.error(JSON.stringify(event)) : undefined;
-    console.log(await answerQuestion(args.join(' '), complete, { onTrace }));
+    if (interactive) {
+      if (args.length) throw new Error('Pass session questions on standard input.');
+      const { runSessionCli } = await import('./session-cli.mjs');
+      process.exitCode = await runSessionCli(createPlannerSession(complete, { onTrace }), { trace });
+    } else {
+      console.log(await answerQuestion(args.join(' '), complete, { onTrace }));
+    }
   } catch (error) {
     if (!trace) console.error(error.message);
     process.exitCode = 1;

@@ -1,4 +1,4 @@
-import { buildPlan, checkPlan, getAvailability, listAssignments } from './planning.mjs';
+import { buildPlan, checkPlan, dateRange, getAvailability, listAssignments } from './planning.mjs';
 
 const maxSessions = 128;
 const rangeParameters = {
@@ -48,11 +48,6 @@ export const plannerTools = [
   }),
 ];
 
-const lookups = new Map([
-  ['list_assignments', { read: listAssignments, field: 'assignments' }],
-  ['get_availability', { read: getAvailability, field: 'slots' }],
-]);
-
 function hasOnlyFields(value, fields) {
   if (value === null || typeof value !== 'object') return false;
   const prototype = Object.getPrototypeOf(value);
@@ -66,8 +61,12 @@ function isSessionPair(pair) {
     typeof pair.slotId === 'string' && pair.slotId.trim().length > 0;
 }
 
-export function createToolSession() {
-  const state = { range: null, assignments: null, slots: null, plan: null };
+export function createToolSession({ readAssignments = listAssignments, readAvailability = getAvailability } = {}) {
+  const lookups = new Map([
+    ['list_assignments', { read: readAssignments, field: 'assignments' }],
+    ['get_availability', { read: readAvailability, field: 'slots' }],
+  ]);
+  const state = { range: null, assignments: null, slots: null, plan: null, candidatePairs: null };
 
   function execute(name, args) {
     const lookup = lookups.get(name);
@@ -75,19 +74,21 @@ export function createToolSession() {
       if (!hasOnlyFields(args, ['from', 'through'])) {
         throw new Error('Lookup needs two valid dates (from and through) and no other fields.');
       }
+      dateRange(args);
       if (state.range && (args.from !== state.range.from || args.through !== state.range.through)) {
         throw new Error('All lookups in a request must use the same date range.');
       }
-      // Each reader checks calendar dates before consulting its fixed fixture.
       const records = lookup.read(args);
       state.range = { from: args.from, through: args.through };
-      state[lookup.field] = records;
+      state[lookup.field] = structuredClone(records);
       state.plan = null;
+      state.candidatePairs = null;
       return structuredClone(records);
     }
 
     if (name !== 'check_plan' && name !== 'check_candidate') throw new Error('Unauthorized tool.');
     state.plan = null;
+    state.candidatePairs = null;
     if (name === 'check_plan' && (!hasOnlyFields(args, ['strategy']) || args.strategy !== 'earliest_deadline')) {
       const error = new Error('check_plan requires the earliest_deadline strategy as its only argument.');
       error.code = 'invalid_strategy';
@@ -105,6 +106,7 @@ export function createToolSession() {
         throw new Error(`Provide at most ${maxSessions} sessions with an assignmentId and slotId in each.`);
       }
       state.plan = checkPlan(state.assignments, state.slots, sessions);
+      state.candidatePairs = structuredClone(sessions);
     } else {
       state.plan = buildPlan(state.assignments, state.slots);
     }

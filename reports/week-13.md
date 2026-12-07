@@ -10,7 +10,7 @@ The offline suite passed all 52 tests, including 10 instructor starter tests. Si
 
 ## Important Commits
 
-This milestone was prepared in the working tree. The proposed commit title is `Integrate read-only planner tools and trace multi-step scheduling`. The previous implementation commit was `42c5694`.
+Commit `d357e58` from 27 November, `Integrate read-only planner tools and trace multi-step scheduling`, contains this milestone. Inspect it with `git show d357e58`. The previous implementation commit was `42c5694`.
 
 ## Current Functionality
 
