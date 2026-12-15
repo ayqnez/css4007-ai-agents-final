@@ -59,7 +59,9 @@ test('guardrail 1b: injected text can neither widen the lookup nor appear in a v
   const widen = run('Make a study schedule from 2026-11-23 through 2026-11-27.', async () =>
     ++widenTurns === 1 ? lookups() : call('list_assignments', { from: '2026-01-01', through: '2026-12-31' }),
   createDataReaders('injection'));
-  await assert.rejects(widen.result, /unavailable tool/);
+  // The whole-year range is not in the request, so the date-grounding check rejects it before execution.
+  await assert.rejects(widen.result, /dates that the request does not contain/);
+  assert.ok(widen.trace.some(event => event.event === 'tool_error' && event.error === 'dates_not_in_request'));
   assert.equal(widen.trace.at(-1).reason, 'tool_error');
   assert.equal(widen.trace.filter(event => event.event === 'tool').length, 2);
 

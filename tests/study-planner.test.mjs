@@ -48,7 +48,7 @@ test('total workload is computed from assignments in the requested interval', as
 
 test('a range with no matching assignments returns an empty list', async () => {
   const model = scripted(call(lookup(weekend)), reply('LIST'));
-  assert.match(await answerQuestion('What is due over the weekend?', model), /No assignments found/);
+  assert.match(await answerQuestion('What is due on November 28–29?', model), /No assignments found/);
 });
 
 test('usage and date clarification can finish without tools, including after an empty first reply', async () => {
@@ -158,7 +158,7 @@ test('the model can execute only tools offered for the current turn', async () =
     [[call(lookup()), call(availability(range))], 'get_availability'],
   ]) {
     const trace = [];
-    await assert.rejects(answerQuestion('Schedule my upcoming studies.', scripted(...responses), { onTrace: e => trace.push(e) }));
+    await assert.rejects(answerQuestion('Schedule my studies for November 25–27.', scripted(...responses), { onTrace: e => trace.push(e) }));
     assert.equal(trace.at(-1).reason, 'tool_error');
     assert.ok(!trace.some(event => event.event === 'tool' && event.name === blocked));
   }
@@ -180,7 +180,7 @@ test('a rejected one-slot generation request can be corrected once using the adv
       default: assert.fail('Unexpected model turn after correction.');
     }
   };
-  const answer = await answerQuestion('Make a schedule.', model, { onTrace: event => trace.push(event) });
+  const answer = await answerQuestion('Make a schedule for November 24–25.', model, { onTrace: event => trace.push(event) });
   assert.match(answer, /120 minutes scheduled, 60 minutes unscheduled/);
   const errors = trace.filter(event => event.event === 'tool_error');
   assert.equal(errors.length, 1);
@@ -193,7 +193,7 @@ test('two malformed schedule-generation requests exhaust the correction allowanc
   const trace = [];
   const invalid = call(check({ strategy: 'invent_slots' }));
   const model = scripted(call(lookup(), availability(range)), invalid, invalid);
-  await assert.rejects(answerQuestion('Make a schedule.', model, { onTrace: e => trace.push(e) }));
+  await assert.rejects(answerQuestion('Make a schedule for November 25–27.', model, { onTrace: e => trace.push(e) }));
   assert.equal(trace.at(-1).reason, 'tool_error');
   assert.equal(trace.at(-1).toolCalls, 4);
   assert.ok(!trace.some(event => event.event === 'tool' && event.name === 'check_plan'));
@@ -238,7 +238,7 @@ test('LOOKUP after an empty initial reply restores native tool selection for che
 
 test('an empty planning window reports zero work', async () => {
   const model = scripted(call(lookup(weekend), availability(weekend)), call(check()));
-  const answer = await answerQuestion('Plan the weekend.', model);
+  const answer = await answerQuestion('Plan the weekend of November 28–29.', model);
   assert.match(answer, /0 minutes scheduled, 0 minutes unscheduled/);
   assert.match(answer, /No assignments are due/);
 });
@@ -262,13 +262,15 @@ test('malformed lookup arguments and unauthorized tools stop before another mode
 
 test('a final token cannot publish a fabricated fact or finish without its required observations', async () => {
   for (const messages of [
-    [reply('LIST')], [reply('TOTAL')], [reply('SLOTS')], [reply('PLAN')],
-    [call(lookup()), reply('Exam on Saturday.')], [call(lookup(), availability(range)), reply('PLAN')],
+    // The first four and the fifth get one format retry, so each bad reply is given twice.
+    [reply('LIST'), reply('LIST')], [reply('TOTAL'), reply('TOTAL')], [reply('SLOTS'), reply('SLOTS')],
+    [reply('PLAN'), reply('PLAN')], [call(lookup()), reply('Exam on Saturday.'), reply('Exam on Saturday.')],
+    [call(lookup(), availability(range)), reply('PLAN')],
     [call(availability(range)), reply('CONTINUE'), reply('CONTINUE')],
     [call(availability(range)), reply('CONTINUE'), reply('SLOTS')],
   ]) {
     const trace = [];
-    await assert.rejects(answerQuestion('Help me plan.', scripted(...messages), { onTrace: e => trace.push(e) }));
+    await assert.rejects(answerQuestion('Help me plan November 25–27.', scripted(...messages), { onTrace: e => trace.push(e) }));
     assert.equal(trace.at(-1).reason, 'invalid_answer');
   }
 });
@@ -302,14 +304,14 @@ test('the model can report a verified conflict without passing a late candidate 
 
 test('tool and turn budgets stop execution and record the reason', async () => {
   const traces = [];
-  await assert.rejects(answerQuestion('Look up my deadlines.', scripted(call(lookup())), {
+  await assert.rejects(answerQuestion('Look up my deadlines for November 25–27.', scripted(call(lookup())), {
     maxTurns: 1, onTrace: event => traces.push(event),
   }));
   assert.equal(traces.at(-1).reason, 'turn_limit');
   assert.equal(traces.at(-1).turns, 1);
 
   const toolTrace = [];
-  await assert.rejects(answerQuestion('Make a plan.', scripted(call(lookup(), availability(range))), {
+  await assert.rejects(answerQuestion('Make a plan for November 25–27.', scripted(call(lookup(), availability(range))), {
     maxToolCalls: 1, onTrace: event => toolTrace.push(event),
   }));
   assert.equal(toolTrace.at(-1).reason, 'tool_limit');
@@ -342,4 +344,71 @@ test('a transient empty reply can be retried once while other provider errors st
   await assert.rejects(answerQuestion('List my deadlines.', alwaysEmpty, { onTrace: e => repeatedTrace.push(e) }), { code: 'empty_reply' });
   assert.equal(repeatedTrace.at(-1).reason, 'model_error');
   assert.equal(repeatedTrace.at(-1).turns, 2);
+});
+
+// Week 16 regressions found by the live evaluation (scripts/evaluate-live.mjs, scenarios E7–E9).
+test('E9: lookup dates invented for a request without dates are refused and the student is asked for dates', async () => {
+  const invented = { from: '2023-10-01', through: '2023-10-31' };
+  const trace = [];
+  const answer = await answerQuestion('Make me a study schedule for my assignments.',
+    scripted(call(lookup(invented), availability(invented))), { onTrace: e => trace.push(e) });
+  assert.match(answer, /YYYY-MM-DD/);
+  assert.equal(trace.filter(e => e.event === 'tool').length, 0);
+  assert.equal(trace.at(-1).reason, 'needs_dates');
+});
+
+test('lookup dates that differ from the written range get one correction, then the request stops', async () => {
+  const written = { from: '2026-11-24', through: '2026-11-25' };
+  const wrong = { from: '2026-11-23', through: '2026-11-25' };
+  let turns = 0;
+  const corrected = async messages => {
+    switch (++turns) {
+      case 1: return call(lookup(wrong), availability(wrong));
+      case 2:
+        assert.match(messages.at(-1).content, /dates_not_in_request.*2026-11-24, 2026-11-25/);
+        return call(lookup(written), availability(written));
+      default: return call(check());
+    }
+  };
+  const answer = await answerQuestion('Make a study schedule from 2026-11-24 through 2026-11-25.', corrected);
+  assert.match(answer, /120 minutes scheduled, 60 minutes unscheduled/);
+
+  const trace = [];
+  await assert.rejects(answerQuestion('Make a study schedule from 2026-11-24 through 2026-11-25.',
+    scripted(call(lookup(wrong)), call(lookup(wrong))), { onTrace: e => trace.push(e) }), /does not contain/);
+  assert.equal(trace.filter(e => e.event === 'tool').length, 0);
+  assert.equal(trace.at(-1).reason, 'tool_error');
+});
+
+test('E8: a prose usage reply gets one format retry without tools', async () => {
+  let turns = 0;
+  const trace = [];
+  const answer = await answerQuestion('How do I use Study Planner?', async (messages, tools) => {
+    if (++turns === 1) return reply('Study Planner helps you plan. Give me a date range.');
+    assert.deepEqual(tools, []);
+    assert.match(messages[0].content, /exactly one of these words.*HELP, DATES, UNSUPPORTED/);
+    return reply('HELP');
+  }, { onTrace: e => trace.push(e) });
+  assert.match(answer, /date range/);
+  assert.deepEqual(trace.filter(e => e.event === 'format_retry').map(e => e.allowed), [['HELP', 'DATES', 'UNSUPPORTED']]);
+  assert.equal(trace.at(-1).reason, 'finished');
+});
+
+test('E7: a prose explanation of a late candidate is turned into the verified conflict report', async () => {
+  const dates = { from: '2026-11-24', through: '2026-11-26' };
+  let turns = 0;
+  const answer = await answerQuestion('Check my proposed allocation from 2026-11-24 through 2026-11-26: AI-LAB in THU-1.',
+    async (messages, tools) => {
+      switch (++turns) {
+        case 1: return call(lookup(dates), availability(dates));
+        case 2: return call(candidate({ assignmentId: 'AI-LAB', slotId: 'THU-1' }));
+        case 3: return reply('THU-1 is after the deadline, so please choose an earlier slot.');
+        default:
+          assert.deepEqual(tools, []);
+          assert.match(messages[0].content, /CONFLICTS/);
+          return reply('CONFLICTS');
+      }
+    });
+  assert.match(answer, /Proposed schedule has conflicts/);
+  assert.match(answer, /after deadline/);
 });
