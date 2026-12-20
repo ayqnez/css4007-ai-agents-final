@@ -45,7 +45,8 @@ test('losing Monday changes a verified full lab schedule to a partial schedule i
   assert.deepEqual(plan.remaining, [{ assignmentId: 'AI-LAB', minutes: 60 }]);
   const event = events.findLast(item => item.event === 'revision_stop');
   assert.equal(event.actor, 'workflow');
-  assert.equal(event.reason, 'rebuilt');
+  assert.equal(event.reason, 'repaired');
+  assert.equal(event.kept, 4);
   assert.equal(event.previous.scheduledMinutes, 180);
   assert.equal(event.updated.remainingMinutes, 60);
   assert.deepEqual(event.removed.map(row => row.slotId).sort(), ['MON-1', 'MON-2']);
@@ -63,6 +64,68 @@ test('a cancelled session moves into a spare slot while the lab still receives a
   assert.equal(session.snapshot.plan.status, 'complete');
   assert.deepEqual(slotIds(session.snapshot.plan), ['MON-2']);
   assert.equal(session.snapshot.plan.sessions[0].minutes, 30);
+});
+
+// Five back-to-back slots on Monday and two 60-minute assignments with different deadlines.
+const mondaySlots = ['09:00', '09:30', '10:00', '10:30', '11:00'].map((time, index) => {
+  const start = new Date(`2026-11-23T${time}:00+05:00`);
+  return {
+    id: `S${index + 1}`,
+    start: `2026-11-23T${time}:00+05:00`,
+    end: new Date(start.getTime() + 30 * 60_000).toISOString().replace('.000Z', 'Z'),
+  };
+});
+const twoTasks = labDeadline => [
+  { id: 'A', title: 'Task A', deadline: labDeadline, remainingMinutes: 60 },
+  { id: 'B', title: 'Task B', deadline: '2026-11-25T12:00:00+05:00', remainingMinutes: 60 },
+];
+const pairsOf = plan => plan.sessions.map(row => `${row.assignmentId}:${row.slotId}`);
+
+test('repair keeps sessions that still fit where a rebuild would move them', async () => {
+  const events = [];
+  const session = createPlannerSession(scheduleModel(), {
+    readAssignments: () => twoTasks('2026-11-24T12:00:00+05:00'),
+    readAvailability: () => mondaySlots,
+    onTrace: event => events.push(event),
+  });
+  await session.ask(question);
+  assert.deepEqual(pairsOf(session.snapshot.plan), ['A:S1', 'A:S2', 'B:S3', 'B:S4']);
+  session.setUnavailable(['S1']);
+  const answer = await session.revise();
+  assert.match(answer, /repaired: sessions that still fit were kept/);
+  // A rebuild would give S3 to A and push B to S4 and S5. Repair moves only the lost half hour.
+  assert.deepEqual(pairsOf(session.snapshot.plan), ['A:S2', 'B:S3', 'B:S4', 'A:S5']);
+  assert.equal(session.snapshot.plan.status, 'complete');
+  const repair = events.findLast(item => item.event === 'revision_repair');
+  assert.equal(repair.kept, 3);
+  assert.equal(repair.candidate.scheduledMinutes, 120);
+  const rebuild = events.findLast(item => item.event === 'revision_rebuild');
+  assert.equal(rebuild.candidate.scheduledMinutes, 120);
+  assert.equal(rebuild.accepted, false);
+  const stop = events.findLast(item => item.event === 'revision_stop');
+  assert.equal(stop.reason, 'repaired');
+  assert.equal(stop.kept, 3);
+  assert.deepEqual(stop.removed.map(row => row.slotId), ['S1']);
+  assert.deepEqual(stop.added.map(row => row.slotId), ['S5']);
+});
+
+test('a rebuild replaces the repair when it schedules more minutes', async () => {
+  const events = [];
+  const session = createPlannerSession(scheduleModel(), {
+    // A is due at 10:30, so the only free slot left after the cancellation (S5) is too late for it.
+    readAssignments: () => twoTasks('2026-11-23T10:30:00+05:00'),
+    readAvailability: () => mondaySlots,
+    onTrace: event => events.push(event),
+  });
+  await session.ask(question);
+  assert.deepEqual(pairsOf(session.snapshot.plan), ['A:S1', 'A:S2', 'B:S3', 'B:S4']);
+  session.setUnavailable(['S1']);
+  await session.revise();
+  assert.equal(events.findLast(item => item.event === 'revision_repair').candidate.scheduledMinutes, 90);
+  assert.equal(events.findLast(item => item.event === 'revision_rebuild').accepted, true);
+  assert.deepEqual(pairsOf(session.snapshot.plan), ['A:S2', 'A:S3', 'B:S4', 'B:S5']);
+  assert.equal(session.snapshot.plan.status, 'complete');
+  assert.equal(events.findLast(item => item.event === 'revision_stop').reason, 'rebuilt');
 });
 
 test('refresh sees additional capacity even when every previous session is still valid', async () => {

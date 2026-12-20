@@ -13,10 +13,10 @@ Design, implement, test, and demonstrate an application powered by an LLM. You m
 | What | Where |
 |---|---|
 | Final report: architecture, decisions, guardrails, paper, AI disclosure | [reports/final-report.md](reports/final-report.md) |
-| Evaluation: 16 live scenarios, 72 offline tests, failure analysis | [reports/evaluation.md](reports/evaluation.md) |
+| Evaluation: 16 live scenarios, 74 offline tests, failure analysis | [reports/evaluation.md](reports/evaluation.md) |
 | Proposal and weekly reports | [reports/proposal.md](reports/proposal.md), [reports/week-10.md](reports/week-10.md) … [reports/week-17.md](reports/week-17.md) |
 | Execution traces | [Week 13](reports/week-13-trace.jsonl) · [Week 14](reports/week-14-trace.jsonl) · [Week 15](reports/week-15-trace.jsonl) · [evaluation](reports/evaluation/) |
-| Research paper | [reports/paper-selection.md](reports/paper-selection.md) |
+| Research paper | [Selection](reports/paper-selection.md) · Presentation: [slides (PDF)](reports/paper-slides/slides.pdf), [slides (HTML)](reports/paper-slides/index.html), [talk script](reports/paper-talk.md) |
 | Source and tests | [src/](src/) · [tests/](tests/) · [scripts/evaluate-live.mjs](scripts/evaluate-live.mjs) |
 
 Quick start: `npm test` runs offline. With Ollama running, `npm start -- "Make a study schedule from 2026-11-23 through 2026-11-25."` makes a plan. The commands below reproduce each demonstration.
@@ -95,12 +95,12 @@ Start Ollama with `qwen3:8b` as described above. From the repository root, run t
 | Step | What to look for |
 |---|---|
 | Ask for a schedule | Qwen3 chooses the tools. The checker verifies six half-hour sessions for the AI lab. All 180 minutes fit before Wednesday at 18:00. |
-| Mark Monday unavailable and run `/revise` | The planner remembers the goal and dates, reads both datasets again and checks the saved sessions. The two Monday slots are gone. Four Tuesday and Wednesday sessions cover 120 minutes, leaving 60 outstanding. |
+| Mark Monday unavailable and run `/revise` | The planner remembers the goal and dates, reads both datasets again and checks the saved sessions. The two Monday slots are gone. It repairs the plan: the four Tuesday and Wednesday sessions stay where they were and cover 120 minutes, leaving 60 outstanding. The trace reports `repaired` with 4 sessions kept. |
 | Run `/revise` again | With the same availability, the planner retains the four sessions. The lab still needs 60 minutes. |
 
 To try your own change, start `node src/study-planner.mjs --session` and enter the commands one at a time. Use the slot IDs printed beside the sessions. An exclusion lasts until you quit. Another process starts with the original calendar.
 
-The initial question uses the bounded model loop. Each `/revise` uses a deterministic check to decide whether the saved allocation can stand or a replacement is needed. If the original request asked to check a specific allocation, a revision stays within the student's chosen assignment/slot pairs. A failed refresh leaves the last verified plan available for another attempt.
+The initial question uses the bounded model loop. Each `/revise` runs without the model. A saved plan that still passes the checker is kept unchanged. If sessions break, `/revise` repairs first: every session that still fits stays in its slot, and only the missing minutes are placed in free slots. A full earliest-deadline rebuild replaces the repair only when it schedules more minutes. This follows the replan-or-repair comparison in the [selected paper](reports/paper-selection.md). If the original request asked to check a specific allocation, a revision stays within the student's chosen assignment/slot pairs. A failed refresh leaves the last verified plan available for another attempt.
 
 The demonstration uses standard output for the schedules and standard error for JSON trace events. [Recorded session](reports/week-14-trace.jsonl) · [Week 14 report](reports/week-14.md) · [Research paper selection](reports/paper-selection.md)
 

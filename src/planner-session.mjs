@@ -1,5 +1,5 @@
 import { createToolSession } from './planner-tools.mjs';
-import { checkPlan, getAvailability } from './planning.mjs';
+import { checkPlan, getAvailability, repairPlan } from './planning.mjs';
 
 function totals({ status, sessions, remaining }) {
   return {
@@ -24,11 +24,14 @@ function changes(before, after) {
   });
 }
 
-function outcome(removed, added) {
+function outcome(removed, added, strategy) {
   if (!removed.length && !added.length) return { reason: 'retained', heading: 'Previous study plan retained' };
   const assignmentsBySlot = new Map(added.map(row => [row.slotId, row.assignmentId]));
   if (removed.length === added.length && removed.every(row => assignmentsBySlot.get(row.slotId) === row.assignmentId)) {
     return { reason: 'updated_times', heading: 'Revised study plan (same slot IDs, updated times)' };
+  }
+  if (strategy === 'repair') {
+    return { reason: 'repaired', heading: 'Revised study plan (repaired: sessions that still fit were kept)' };
   }
   return { reason: 'rebuilt', heading: 'Revised study plan' };
 }
@@ -107,6 +110,7 @@ export function createSessionMemory({ askQuestion, renderPlan, readAssignments, 
       const checked = checkPlan(assignments, slots, pairs);
       trace('revision_check', { pairs, ...totals(checked), conflicts: checked.conflicts });
       let plan = checked;
+      let strategy = 'keep';
       if (scope === 'submitted_pairs') {
         // A request to check specific pairs does not authorize filling other free slots.
         if (checked.status === 'invalid') {
@@ -115,23 +119,31 @@ export function createSessionMemory({ askQuestion, renderPlan, readAssignments, 
           trace('revision_rebuild', { strategy: scope, candidate: totals(plan), accepted: true });
         }
       } else if (checked.status !== 'complete') {
+        // Repair first: keep the sessions that still fit and fill only what is missing.
+        stage = 'repair';
+        const repaired = repairPlan(assignments, slots, pairs);
+        const repairUsable = repaired.status === 'complete' || repaired.status === 'partial';
+        trace('revision_repair', { kept: checked.sessions.length, candidate: totals(repaired), usable: repairUsable });
+        // Replan as a comparison: it wins only if it schedules more minutes.
         stage = 'rebuild';
         const candidate = tools.execute('check_plan', { strategy: 'earliest_deadline' });
         if (candidate.status !== 'complete' && candidate.status !== 'partial') {
           throw new Error('The revised schedule failed verification.');
         }
         const result = totals(candidate);
-        const accepted = checked.status === 'invalid' || result.scheduledMinutes > totals(checked).scheduledMinutes;
-        if (accepted) plan = candidate;
+        const accepted = !repairUsable || result.scheduledMinutes > totals(repaired).scheduledMinutes;
+        plan = accepted ? candidate : repaired;
+        strategy = accepted ? 'rebuild' : 'repair';
         trace('revision_rebuild', { strategy: 'earliest_deadline', candidate: result, accepted });
       }
 
       const updated = { goal: saved.goal, range, assignments, slots, plan, candidatePairs };
       const removed = changes(saved.plan.sessions, plan.sessions);
       const added = changes(plan.sessions, saved.plan.sessions);
-      const { reason, heading } = outcome(removed, added);
+      const { reason, heading } = outcome(removed, added, strategy);
       const answer = `${heading}\n${renderPlan(updated)}`;
-      trace('revision_stop', { reason, revision: revision + 1, previous, updated: totals(plan), removed, added });
+      const kept = saved.plan.sessions.length - removed.length;
+      trace('revision_stop', { reason, revision: revision + 1, previous, updated: totals(plan), kept, removed, added });
       saved = updated;
       revision++;
       return answer;

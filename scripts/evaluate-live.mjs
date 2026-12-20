@@ -117,7 +117,7 @@ const scenarios = [
     check: (o, f) => {
       expect(f, /Revised study plan/.test(o.answer), 'revision produced');
       expect(f, /120 minutes scheduled, 60 minutes unscheduled/.test(o.answer), '120 / 60 after revision');
-      expect(f, o.trace.some(e => e.event === 'revision_stop' && e.reason === 'rebuilt'), 'revision rebuilt the plan');
+      expect(f, o.trace.some(e => e.event === 'revision_stop' && e.reason === 'repaired' && e.kept === 4), 'revision repaired the plan and kept the four sessions that still fit');
     },
   },
   {

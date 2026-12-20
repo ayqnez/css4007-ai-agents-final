@@ -188,3 +188,33 @@ export function buildPlan(assignments, slots) {
   }
   return checkPlan(assignments, slots, proposed);
 }
+
+// Plan repair: keep every previous session that still passes the checker and place only the
+// outstanding minutes in slots that are still free. Sessions that still fit never move.
+export function repairPlan(assignments, slots, previous) {
+  const kept = checkPlan(assignments, slots, previous);
+  const keep = kept.sessions.map(({assignmentId, slotId}) => ({assignmentId, slotId}));
+  const left = new Map(kept.remaining.map(row => [row.assignmentId, row.minutes]));
+  const tasks = [...indexAssignments(assignments).values()]
+    .filter(task => left.has(task.id))
+    .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline));
+  const used = new Set(keep.map(pair => pair.slotId));
+  const busy = kept.sessions.map(row => [Date.parse(row.start), Date.parse(row.end)]);
+  const free = [...indexSlots(slots).values()]
+    .filter(slot => !used.has(slot.id))
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const added = [];
+  for (const slot of free) {
+    const start = Date.parse(slot.start);
+    const end = Date.parse(slot.end);
+    if (busy.some(([from, to]) => start < to && from < end)) continue;
+    const task = tasks.find(row => left.get(row.id) > 0 &&
+      start + Math.min(SLOT_MINUTES, left.get(row.id)) * MINUTE <= Date.parse(row.deadline));
+    if (!task) continue;
+    added.push({assignmentId: task.id, slotId: slot.id});
+    left.set(task.id, left.get(task.id) - Math.min(SLOT_MINUTES, left.get(task.id)));
+    busy.push([start, end]);
+  }
+  // The checker has the final word; the caller falls back to a rebuild if this is not valid.
+  return checkPlan(assignments, slots, [...keep, ...added]);
+}

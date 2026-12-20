@@ -26,7 +26,7 @@ Requires Node.js 22+ and Ollama with `qwen3:8b`. No npm dependencies or API keys
 
 ```sh
 ollama pull qwen3:8b
-npm test                                   # 72 offline tests, no model needed
+npm test                                   # 74 offline tests, no model needed
 npm start -- "Make a study schedule from 2026-11-23 through 2026-11-25."
 node src/study-planner.mjs --trace "Make a study schedule from 2026-11-24 through 2026-11-25."
 node src/study-planner.mjs --session --trace   # then: a question, /unavailable MON-1 MON-2, /revise, /quit
@@ -75,13 +75,13 @@ Key decisions:
 2. **Tools are offered by state.** Lookups first; the checkers appear only after both datasets are loaded. A tool not offered in the current state is refused even if the model names it.
 3. **Two checkers for two intents.** `check_plan` generates a plan; `check_candidate` checks only the pairs the student gave. In Week 13 a single optional-argument tool let the model check one slot when a full plan was asked for.
 4. **Permissions in code, not in the prompt.** Unknown tools, invented dates, paths outside `data/` and exhausted budgets are all stopped by the controller.
-5. **Replanning without the model.** `/revise` rereads the data and rechecks the saved plan deterministically. It keeps sessions that still fit and rebuilds only when coverage can improve.
+5. **Repair-first replanning without the model.** `/revise` rereads the data and rechecks the saved plan deterministically. A valid plan is kept unchanged. If sessions break, it repairs first: every session that still fits stays where it is and only the missing minutes go into free slots. A full rebuild replaces the repair only if it schedules more minutes (added in Week 17, following the paper below).
 
 ## Evaluation Results and Limitations
 
 Full details: [evaluation report](evaluation.md).
 
-- **Offline:** 72 tests pass. 62 are application tests, including 6 dedicated guardrail tests; 10 are instructor starter tests.
+- **Offline:** 74 tests pass. 64 are application tests, including 6 dedicated guardrail tests; 10 are instructor starter tests.
 - **Live on `qwen3:8b`:** 16 scenarios, 11 functional and 5 guardrail. Run 1: 13/16. Run 2, after fixes: **16/16**.
 - **Failures found and fixed:** the model invented dates for a request without dates (E9), and twice answered in prose instead of the required word (E7, E8). The fixes are date grounding in code and a single format retry. Each has a regression test.
 - **Limitations:** 1–4 minutes per plan on CPU; each live scenario ran once per version; the controller depends on one-word replies; date grounding is a text heuristic that rejects relative dates; Qwen3 never attempted the injected action live, so the refusal path is shown by worst-case offline tests; the dataset is small and fictional, and the time zone is fixed at UTC+05:00.
@@ -129,7 +129,7 @@ The four mandatory scenarios (prompt injection, repeated tool failure, unauthori
 - **Contribution:** one benchmark (500 single-disruption and 200 compound cases), a common revision interface and feasibility checker, and a joint evaluation of success, plan stability and cost.
 - **Key experiment (Table 2):** LLM–Z3 with Gemini succeeded on 485/500 cases and IPyHOPPER on 484/500. On the 346 cases both repaired, replanning preserved 64.70% of the original itinerary and repair preserved 92.68%. Similar success, very different disruption for the traveller.
 - **Limitations stated by the authors:** synthetic disruptions, specific implementations, refusal tested only for required-hotel conflicts, and stability measured only on joint successes.
-- **Link to this project:** `/revise` faces the same choice. It keeps sessions that still fit instead of rebuilding from scratch, so the student's existing appointments stay put.
+- **Link to this project:** `/revise` faces the same choice. Since Week 17 it repairs first: sessions that still fit stay put and only the lost minutes move. A rebuild is used only when it schedules more work, so coverage comes first and stability second.
 
 ## AI Assistance Disclosure
 

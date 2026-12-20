@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replan, Repair, or Edit? — paper presentation</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+body { font-family: 'Inter', Arial, sans-serif; }
+
+section {
+  padding: 128px;
+  background: #F7F6F2;
+  color: #14213D;
+  font-family: 'Inter', Arial, sans-serif;
+  box-sizing: border-box;
+}
+section.withfoot { padding: 128px 128px 160px; }
+section.dark { background: #14213D; color: #F7F6F2; }
+section.alt { background: #ECEAE3; }
+
+/* Type scale: 96 / 64 / 40 / 30 / 24 */
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #A34B14; margin: 0 0 20px; }
+.dark .eyebrow { color: #F0A35E; }
+.title { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; font-weight: 700; line-height: 1.1; margin: 0 0 48px; color: #14213D; }
+.dark .title { color: #F7F6F2; }
+.lead { font-size: 30px; line-height: 1.45; color: #4A5568; margin: 0; }
+.dark .lead { color: #BFD0E6; }
+.foot { position: absolute; left: 128px; bottom: 64px; width: 1664px; margin: 0; font-size: 24px; color: #5A6475; }
+.dark .foot { color: #9FB2CC; }
+
+/* Cover */
+.cover { display: flex; flex-direction: column; justify-content: center; }
+.rule { width: 120px; height: 8px; background: #F0A35E; margin: 0 0 40px; }
+.hero { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1.05; margin: 0 0 32px; color: #F7F6F2; }
+.sub { font-size: 40px; line-height: 1.3; color: #BFD0E6; margin: 0; width: 1400px; }
+.meta { margin-top: 72px; display: flex; flex-direction: column; gap: 12px; }
+.metaline { font-size: 30px; color: #BFD0E6; margin: 0; }
+
+/* Cards */
+.cards { display: flex; gap: 32px; }
+.card { flex: 1; background: #FFFEFB; border: 2px solid #D9D5CA; border-radius: 16px; padding: 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; }
+.card .ctag { font-size: 24px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #5A6475; margin: 0; }
+.card .ch { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; font-weight: 700; line-height: 1.15; margin: 0; color: #14213D; }
+.card .cb { font-size: 30px; line-height: 1.4; color: #4A5568; margin: 0; }
+.card.blue { border-top: 10px solid #2C5F9E; }
+.card.orange { border-top: 10px solid #A34B14; }
+.card.grey { border-top: 10px solid #5A6475; }
+.card .ch.blue { color: #2C5F9E; }
+.card .ch.orange { color: #A34B14; }
+
+/* Statement band at the bottom of a slide */
+.band { margin-top: 48px; background: #14213D; border-radius: 16px; padding: 32px 40px; box-sizing: border-box; }
+.band .bt { font-size: 30px; line-height: 1.4; color: #F7F6F2; margin: 0; }
+
+/* Flow diagrams made of boxes */
+.flow { display: flex; align-items: center; }
+.step { background: #FFFEFB; border: 2px solid #D9D5CA; border-radius: 16px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+.step .sh { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 30px; font-weight: 700; line-height: 1.2; margin: 0; color: #14213D; }
+.step .sb { font-size: 24px; line-height: 1.4; color: #4A5568; margin: 0; }
+.arrow { width: 64px; height: 0; color: #5A6475; border-width: 3px; }
+.stack { display: flex; flex-direction: column; gap: 24px; }
+
+/* Big numbers */
+.nums { display: flex; gap: 32px; }
+.numcard { flex: 1; border-left: 6px solid #A34B14; padding: 8px 0 8px 32px; display: flex; flex-direction: column; gap: 12px; }
+.numcard .n { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1; margin: 0; color: #14213D; }
+.numcard .nl { font-size: 30px; line-height: 1.4; color: #4A5568; margin: 0; }
+
+/* Tables */
+.tbl { width: 1664px; font-size: 28px; color: #14213D; }
+.tbl th { background: #14213D; color: #F7F6F2; font-weight: 600; text-align: left; }
+.tbl td { text-align: left; }
+.tbl .r { text-align: right; }
+.tbl tr.hl td { background: #F3E3D3; font-weight: 700; }
+.tbl tr.hlb td { background: #DCE6F3; font-weight: 700; }
+
+/* Standalone layout: 1920x1080 slides, scaled to the window on screen, one per page in print. */
+html, body { margin: 0; background: #2B2F36; }
+.frame { width: 1920px; height: 1080px; margin: 0 auto 24px; position: relative; overflow: hidden; zoom: var(--fit, 1); }
+section { width: 1920px; height: 1080px; position: relative; margin: 0; }
+h1, h2, p { margin-top: 0; }
+.arrow { flex: none; display: block; width: 64px; height: 24px; border: 0; }
+.tbl { border-collapse: collapse; }
+.tbl th, .tbl td { padding: 14px 20px; border-bottom: 2px solid #D9D5CA; }
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  html, body { background: none; }
+  .frame { zoom: 1; margin: 0; break-after: page; }
+}
+</style>
+<script>
+  const fit = () => document.documentElement.style.setProperty('--fit', Math.min(1, (innerWidth - 32) / 1920));
+  addEventListener('resize', fit); fit();
+</script>
+</head>
+<body>
+<div class="frame" aria-label="Slide 1"><section id="cover" class="dark cover">
+<div class="rule"></div>
+<p class="eyebrow">Research paper presentation · CSS 4007 AI Agents</p>
+<h1 class="hero">Replan, Repair, or Edit?</h1>
+<p class="sub">A Unified Empirical Evaluation of Travel Agents for Itinerary Revision under Resource Disruptions</p>
+<div class="meta">
+<p class="metaline">Yuan et al. (10 authors) · arXiv:2609.19654 · v1, 17 September 2026</p>
+<p class="metaline">Presented by Ayan Kassen · December 2026</p>
+</div>
+
+</section></div>
+<div class="frame" aria-label="Slide 2"><section id="problem" class="withfoot">
+<p class="eyebrow">1 · The problem</p>
+<h2 class="title">An accepted plan breaks. What should the agent do?</h2>
+<div class="flow">
+<div class="step" style="width:340px">
+<p class="sh">Request q and accepted itinerary P</p>
+<p class="sb">Flights, hotels and attractions the traveller already agreed to</p>
+</div>
+<svg class="arrow" viewBox="0 0 64 24" width="64" height="24" aria-hidden="true"><line x1="4" y1="12" x2="50" y2="12" stroke="#5A6475" stroke-width="3"/><path d="M48 4 L62 12 L48 20 Z" fill="#5A6475"/></svg>
+<div class="step" style="width:340px">
+<p class="sh">Resource disruptions Δ</p>
+<p class="sb">Flight cancelled, hotel unavailable, attraction closed</p>
+</div>
+<svg class="arrow" viewBox="0 0 64 24" width="64" height="24" aria-hidden="true"><line x1="4" y1="12" x2="50" y2="12" stroke="#5A6475" stroke-width="3"/><path d="M48 4 L62 12 L48 20 Z" fill="#5A6475"/></svg>
+<div class="step" style="width:340px">
+<p class="sh">Updated world K′</p>
+<p class="sb">P may no longer be feasible</p>
+</div>
+<svg class="arrow" viewBox="0 0 64 24" width="64" height="24" aria-hidden="true"><line x1="4" y1="12" x2="50" y2="12" stroke="#5A6475" stroke-width="3"/><path d="M48 4 L62 12 L48 20 Z" fill="#5A6475"/></svg>
+<div class="stack" style="width:380px">
+<div class="step" style="border-color:#2C5F9E">
+<p class="sh">Revised itinerary P′</p>
+<p class="sb">if a feasible fix exists</p>
+</div>
+<div class="step" style="border-color:#A34B14">
+<p class="sh">Diagnosis ⊥</p>
+<p class="sb">if the request cannot be met</p>
+</div>
+</div>
+</div>
+<div class="band">
+<p class="bt">A good revision restores feasibility, or correctly reports that it is impossible, and keeps as much of the accepted trip as it can.</p>
+</div>
+<p class="foot">Adapted from Figure 1 of Yuan et al., arXiv:2609.19654</p>
+
+</section></div>
+<div class="frame" aria-label="Slide 3"><section id="prior">
+<p class="eyebrow">2 · Methods that existed before</p>
+<h2 class="title">Three families of revision strategies</h2>
+<div class="cards">
+<div class="card blue">
+<p class="ctag">Global replanning</p>
+<p class="ch blue">LLM–Z3</p>
+<p class="cb">An LLM turns the request into constraints; the Z3 SMT solver solves the whole updated problem again.</p>
+</div>
+<div class="card orange">
+<p class="ctag">Hierarchical plan repair</p>
+<p class="ch orange">IPyHOPPER</p>
+<p class="cb">A classical hierarchical task-network planner repairs only the part of the plan that failed. No LLM calls.</p>
+</div>
+<div class="card grey">
+<p class="ctag">LLM itinerary editing</p>
+<p class="ch">iTIMO adapter</p>
+<p class="cb">An LLM edits the itinerary directly, making bounded local changes.</p>
+</div>
+</div>
+<div class="band">
+<p class="bt">Each family had been tested in its own setup, with its own tasks, data and metrics, so nobody could say which one to use.</p>
+</div>
+
+</section></div>
+<div class="frame" aria-label="Slide 4"><section id="contribution" class="alt">
+<p class="eyebrow">3 · Main contribution</p>
+<h2 class="title">One benchmark, one interface, one checker</h2>
+<div class="nums">
+<div class="numcard">
+<p class="n">700</p>
+<p class="nl">disruption cases: 500 with one disruption and 200 with several at once</p>
+</div>
+<div class="numcard">
+<p class="n">3</p>
+<p class="nl">strategy families behind one revision interface: the same inputs for all</p>
+</div>
+<div class="numcard">
+<p class="n">3</p>
+<p class="nl">axes measured jointly: effectiveness, plan stability and computational cost</p>
+</div>
+</div>
+<div class="band">
+<p class="bt">Every output is validated by the same feasibility checker (TREK), so a “success” means the same thing for every method.</p>
+</div>
+
+</section></div>
+<div class="frame" aria-label="Slide 5"><section id="method" class="withfoot">
+<p class="eyebrow">4 · How the comparison works</p>
+<h2 class="title">Same input, three strategies, one judge</h2>
+<div class="flow">
+<div class="step" style="width:360px">
+<p class="sh">Same instance for every method</p>
+<p class="sb">Request q, accepted plan P, disruptions Δ, updated world K′</p>
+</div>
+<svg class="arrow" viewBox="0 0 64 24" width="64" height="24" aria-hidden="true"><line x1="4" y1="12" x2="50" y2="12" stroke="#5A6475" stroke-width="3"/><path d="M48 4 L62 12 L48 20 Z" fill="#5A6475"/></svg>
+<div class="stack" style="width:560px">
+<div class="step" style="border-left:10px solid #2C5F9E">
+<p class="sh" style="color:#2C5F9E">LLM–Z3 · global</p>
+<p class="sb">Re-solves the whole updated problem</p>
+</div>
+<div class="step" style="border-left:10px solid #A34B14">
+<p class="sh" style="color:#A34B14">IPyHOPPER · adaptive hierarchical</p>
+<p class="sb">Repairs the failed part of the task hierarchy</p>
+</div>
+<div class="step" style="border-left:10px solid #5A6475">
+<p class="sh">iTIMO adapter · bounded local</p>
+<p class="sb">Edits P directly with an LLM</p>
+</div>
+</div>
+<svg class="arrow" viewBox="0 0 64 24" width="64" height="24" aria-hidden="true"><line x1="4" y1="12" x2="50" y2="12" stroke="#5A6475" stroke-width="3"/><path d="M48 4 L62 12 L48 20 Z" fill="#5A6475"/></svg>
+<div class="step" style="width:420px">
+<p class="sh">TREK checker</p>
+<p class="sb">Valid revision P′ or correct refusal ⊥</p>
+<p class="sb">Scored on effectiveness, plan stability and cost</p>
+</div>
+</div>
+<p class="foot">Adapted from Figure 2 of Yuan et al., arXiv:2609.19654</p>
+
+</section></div>
+<div class="frame" aria-label="Slide 6"><section id="metrics" class="withfoot">
+<p class="eyebrow">4 · Key idea: measuring stability</p>
+<h2 class="title">How much of the trip survives?</h2>
+<p class="lead" style="margin-bottom:32px">Logical slots S(P): a flight per route, a hotel per city, the attractions of each day.</p>
+<div class="cards">
+<div class="card blue">
+<p class="ch">Preservation</p>
+<p class="cb" style="font-family:'Space Grotesk', Arial, sans-serif; color:#14213D">|{ s ∈ S(P) : P′(s) = P(s) }| ÷ |S(P)|</p>
+<p class="cb">The share of original slots that keep the same value.</p>
+</div>
+<div class="card orange">
+<p class="ch">Logical edits d(P, P′)</p>
+<p class="cb">Counts meaningful changes, not text changes. A day’s attractions count as max(|removed|, |added|).</p>
+</div>
+</div>
+<div class="band">
+<p class="bt">Illustrative example: 10 slots, one flight cancelled. Repair rebooks that flight: 90% kept, 1 edit. A replan that rebuilds 4 slots: 60% kept, 4 edits.</p>
+</div>
+<p class="foot">Both are measured only on successful feasible repairs; paired comparisons use cases both methods solved.</p>
+
+</section></div>
+<div class="frame" aria-label="Slide 7"><section id="setup" class="alt">
+<p class="eyebrow">5 · How they evaluated it</p>
+<h2 class="title">The benchmark tests fixing and refusing</h2>
+<div class="cards">
+<div class="card">
+<p class="ch">500 single-disruption cases</p>
+<div style="display:flex; border-radius:8px; overflow:hidden">
+<div style="flex:3; background:#2C5F9E; padding:16px 20px">
+<p style="font-size:24px; font-weight:600; color:#F7F6F2; margin:0">375 feasible</p>
+</div>
+<div style="flex:1; background:#A34B14; padding:16px 20px">
+<p style="font-size:24px; font-weight:600; color:#F7F6F2; margin:0">125 conflicts</p>
+</div>
+</div>
+<p class="cb">375 must return a valid revision. 125 required-hotel conflicts must return a correct refusal ⊥.</p>
+</div>
+<div class="card">
+<p class="ch">200 compound cases</p>
+<p class="cb">Several disruptions at once: four combinations of disruption types (AB, AC, BC, ABC), 50 cases each. All are feasible.</p>
+</div>
+</div>
+<div class="band">
+<p class="bt">LLMs: Gemini 3.8 Flash, DeepSeek V4 Flash and Qwen 3.8 Flash for LLM–Z3 and iTIMO; IPyHOPPER uses none. Cost is measured as LLM calls, tokens and latency per case.</p>
+</div>
+
+</section></div>
+<div class="frame" aria-label="Slide 8"><section id="results" class="withfoot">
+<p class="eyebrow">6 · Results on 500 single-disruption cases</p>
+<h2 class="title">Table 2: fixing, refusing, keeping the plan</h2>
+<table class="tbl">
+<tr><th style="width:15%">Method</th><th style="width:22%">LLM</th><th class="r">Success %</th><th class="r">Repair %</th><th class="r">Refusal %</th><th class="r">Edits</th><th class="r">Kept slots %</th></tr>
+<tr class="hlb"><td>LLM–Z3</td><td>Gemini 3.8 Flash</td><td class="r">97.0</td><td class="r">96.00</td><td class="r">100.0</td><td class="r">6.628</td><td class="r">65.35</td></tr>
+<tr><td>LLM–Z3</td><td>DeepSeek V4 Flash</td><td class="r">84.6</td><td class="r">90.13</td><td class="r">68.0</td><td class="r">6.618</td><td class="r">65.25</td></tr>
+<tr><td>LLM–Z3</td><td>Qwen 3.8 Flash</td><td class="r">91.0</td><td class="r">88.53</td><td class="r">98.4</td><td class="r">6.572</td><td class="r">65.36</td></tr>
+<tr class="hl"><td>IPyHOPPER</td><td>none</td><td class="r">96.8</td><td class="r">95.73</td><td class="r">100.0</td><td class="r">1.000</td><td class="r">92.67</td></tr>
+<tr><td>iTIMO</td><td>Gemini 3.8 Flash</td><td class="r">87.8</td><td class="r">83.73</td><td class="r">100.0</td><td class="r">1.003</td><td class="r">92.59</td></tr>
+<tr><td>iTIMO</td><td>DeepSeek V4 Flash</td><td class="r">88.6</td><td class="r">84.80</td><td class="r">100.0</td><td class="r">1.000</td><td class="r">92.33</td></tr>
+<tr><td>iTIMO</td><td>Qwen 3.8 Flash</td><td class="r">67.0</td><td class="r">73.33</td><td class="r">48.0</td><td class="r">1.000</td><td class="r">91.95</td></tr>
+</table>
+<p class="lead" style="margin-top:32px">The two best (bold): LLM–Z3 with Gemini and IPyHOPPER. The LLM matters too: with DeepSeek, LLM–Z3 refuses only 68% of conflicts.</p>
+<p class="foot">Repair % of 375 feasible cases · Refusal % of 125 conflicts · Edits and kept slots over successful repairs</p>
+
+</section></div>
+<div class="frame" aria-label="Slide 9"><section id="tradeoff" class="dark withfoot">
+<p class="eyebrow">6 · The key finding</p>
+<h2 class="title">Same success, very different trips</h2>
+<div class="nums">
+<div class="numcard" style="border-left-color:#6F9BD6">
+<p class="n" style="color:#F7F6F2">485 / 500</p>
+<p class="nl" style="color:#BFD0E6">solved by LLM–Z3 with Gemini (replan)</p>
+</div>
+<div class="numcard" style="border-left-color:#F0A35E">
+<p class="n" style="color:#F7F6F2">484 / 500</p>
+<p class="nl" style="color:#BFD0E6">solved by IPyHOPPER (repair)</p>
+</div>
+</div>
+<p class="lead" style="margin:64px 0 24px">On the 346 cases both methods repaired, share of the original itinerary kept:</p>
+<div style="display:flex; flex-direction:column; gap:24px">
+<div style="display:flex; align-items:center; gap:24px">
+<p style="width:300px; font-size:30px; font-weight:600; color:#F7F6F2; margin:0">Replan</p>
+<div style="width:880px; height:56px; background:#22335A; border-radius:8px; overflow:hidden">
+<div style="width:64.7%; height:56px; background:#6F9BD6"></div>
+</div>
+<p style="width:400px; font-size:30px; color:#F7F6F2; margin:0"><b>64.70%</b> · 6.809 edits</p>
+</div>
+<div style="display:flex; align-items:center; gap:24px">
+<p style="width:300px; font-size:30px; font-weight:600; color:#F7F6F2; margin:0">Repair</p>
+<div style="width:880px; height:56px; background:#22335A; border-radius:8px; overflow:hidden">
+<div style="width:92.68%; height:56px; background:#F0A35E"></div>
+</div>
+<p style="width:400px; font-size:30px; color:#F7F6F2; margin:0"><b>92.68%</b> · 1.000 edit</p>
+</div>
+</div>
+<p class="foot">Paired comparison on jointly successful cases, Yuan et al., arXiv:2609.19654</p>
+
+</section></div>
+<div class="frame" aria-label="Slide 10"><section id="cost" class="withfoot">
+<p class="eyebrow">6 · Harder cases and cost</p>
+<h2 class="title">Compound cases and cost</h2>
+<table class="tbl">
+<tr><th style="width:26%">Method</th><th class="r">Compound success %</th><th class="r">LLM calls / case</th><th class="r">Tokens / case</th><th class="r">Mean latency</th></tr>
+<tr class="hlb"><td>LLM–Z3 · Gemini</td><td class="r">93.0</td><td class="r">1.000</td><td class="r">1,369</td><td class="r">5.10 s</td></tr>
+<tr class="hl"><td>IPyHOPPER</td><td class="r">89.0</td><td class="r">0</td><td class="r">0</td><td class="r">2.05 s</td></tr>
+<tr><td>iTIMO · Gemini</td><td class="r">67.0</td><td class="r">1.244</td><td class="r">23,469</td><td class="r">14.21 s</td></tr>
+<tr><td>iTIMO · DeepSeek</td><td class="r">75.5</td><td class="r">1.132</td><td class="r">19,486</td><td class="r">8.41 s</td></tr>
+</table>
+<div class="cards" style="margin-top:40px">
+<div class="card">
+<p class="cb"><b>Repair has a long tail.</b> On compound cases IPyHOPPER’s P95 latency is 300 s: 12 of 200 cases timed out.</p>
+</div>
+<div class="card">
+<p class="cb"><b>Local LLM editing is expensive.</b> iTIMO uses about 17× more tokens than LLM–Z3 with the same model.</p>
+</div>
+</div>
+<p class="foot">Compound success: Table 4 (200 cases). Calls, tokens, latency: Table 3 (single disruptions); latency reflects these implementations</p>
+
+</section></div>
+<div class="frame" aria-label="Slide 11"><section id="limits" class="alt">
+<p class="eyebrow">7 · Limitations</p>
+<h2 class="title">What the results do not show</h2>
+<div class="cards">
+<div class="card">
+<p class="ch">Stated by the authors</p>
+<ul style="font-size:28px; line-height:1.35; color:#4A5568; margin:0; padding-left:32px">
+<li style="margin-bottom:12px">Synthetic disruptions in one travel domain</li>
+<li style="margin-bottom:12px">Refusal tested only on required-hotel conflicts</li>
+<li style="margin-bottom:12px">Stability measured only on successful repairs</li>
+<li style="margin-bottom:12px">Specific implementations: repair scope is mixed with feedback, budgets and model routing</li>
+<li style="margin-bottom:12px">No method is shown to find the minimum-edit plan</li>
+</ul>
+</div>
+<div class="card">
+<p class="ch">My questions</p>
+<ul style="font-size:28px; line-height:1.35; color:#4A5568; margin:0; padding-left:32px">
+<li style="margin-bottom:12px">Is one edit always better? Some slots cost more to change than others.</li>
+<li style="margin-bottom:12px">Would a hybrid work: repair first, replan when repair fails or times out?</li>
+<li style="margin-bottom:12px">Why does refusal depend so much on the LLM (68% with DeepSeek)?</li>
+<li style="margin-bottom:12px">Do real travellers prefer higher preservation?</li>
+</ul>
+</div>
+</div>
+
+</section></div>
+<div class="frame" aria-label="Slide 12"><section id="takeaway">
+<p class="eyebrow">Takeaway</p>
+<h2 class="title">No strategy dominates: choose by priority</h2>
+<table class="tbl">
+<tr><th style="width:30%">If you care most about</th><th style="width:32%">More attractive</th><th>Main trade-off</th></tr>
+<tr><td>Recovering feasibility</td><td>LLM–Z3 / IPyHOPPER</td><td>Preservation / latency cost</td></tr>
+<tr><td>Keeping the plan</td><td>IPyHOPPER / iTIMO</td><td>Needs a hierarchy / lower coverage</td></tr>
+<tr><td>Few LLM calls</td><td>IPyHOPPER / LLM–Z3</td><td>None / one compact call</td></tr>
+</table>
+<div class="band">
+<p class="bt"><b>In my Study Planner:</b> when a student loses a slot, /revise rechecks the saved plan, keeps sessions that still fit and rebuilds only if coverage improves. That is repair first, with a deterministic plan checker in the role of TREK.</p>
+</div>
+<p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:40px; font-weight:700; color:#A34B14; margin:48px 0 0">Thank you. Questions?</p>
+
+</section></div>
+</body>
+</html>
