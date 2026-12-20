@@ -6,6 +6,21 @@
 
 Design, implement, test, and demonstrate an application powered by an LLM. You may choose any language, model provider, local model, or agent framework. You must understand and be able to explain your implementation. AI coding assistants are allowed; disclose their use.
 
+## Submission overview
+
+**Study Planner**, A level: an agent that fits a student's coursework into their free time. It uses local Qwen3 through Ollama and four read-only tools, verifies every plan in code and replans when time is lost.
+
+| What | Where |
+|---|---|
+| Final report: architecture, decisions, guardrails, paper, AI disclosure | [reports/final-report.md](reports/final-report.md) |
+| Evaluation: 16 live scenarios, 72 offline tests, failure analysis | [reports/evaluation.md](reports/evaluation.md) |
+| Proposal and weekly reports | [reports/proposal.md](reports/proposal.md), [reports/week-10.md](reports/week-10.md) … [reports/week-17.md](reports/week-17.md) |
+| Execution traces | [Week 13](reports/week-13-trace.jsonl) · [Week 14](reports/week-14-trace.jsonl) · [Week 15](reports/week-15-trace.jsonl) · [evaluation](reports/evaluation/) |
+| Research paper | [reports/paper-selection.md](reports/paper-selection.md) |
+| Source and tests | [src/](src/) · [tests/](tests/) · [scripts/evaluate-live.mjs](scripts/evaluate-live.mjs) |
+
+Quick start: `npm test` runs offline. With Ollama running, `npm start -- "Make a study schedule from 2026-11-23 through 2026-11-25."` makes a plan. The commands below reproduce each demonstration.
+
 ## Study Planner prototype
 
 Ask for deadlines, total workload, available study time or a study schedule. Give a start date and an end date. The planner includes assignments due in that range and uses free time within the same range. Both dates are inclusive and use the student's UTC+05:00 calendar. The demo uses a fictional student's [assignments](data/assignments.json) and [free slots](data/availability.json).
