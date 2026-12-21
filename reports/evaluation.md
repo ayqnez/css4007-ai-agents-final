@@ -1,6 +1,6 @@
 # Evaluation Report
 
-Study Planner, A level. Evaluated on 15 December 2026, semester Week 16.
+Study Planner, A level. Evaluated on 15 December 2026, semester Week 16, and re-run on 20 December after the repair-first change to `/revise`.
 
 ## Environment and Model
 
@@ -13,7 +13,7 @@ Study Planner, A level. Evaluated on 15 December 2026, semester Week 16.
 | Offline suite | `npm test`: model replies are scripted, tools and data run for real |
 | Live suite | `node scripts/evaluate-live.mjs`: real model, tools and data, checked automatically |
 
-The live runner checks three things for every scenario: the rendered answer, the stop reason and the tools that actually executed. It also checks, for every scenario, that nothing outside the four read-only tools ran. [Runner](../scripts/evaluate-live.mjs) · [Both runs](evaluation/runs.md)
+The live runner checks three things for every scenario: the rendered answer, the stop reason and the tools that actually executed. It also checks, for every scenario, that nothing outside the four read-only tools ran. [Runner](../scripts/evaluate-live.mjs) · [All runs](evaluation/runs.md)
 
 ## Test Cases and Results
 
@@ -42,9 +42,11 @@ Run 1 used commit `dfaa302`. Run 2 used `e2b1ef5`, which contains the fixes desc
 
 **Run 1: 13/16. Run 2: 16/16.**
 
+**Run 3 (`0e2bcb9`, 20 December): 16/16.** This run checks the repair-first `/revise`. E11 now requires the revision to report `repaired` with the four Tuesday and Wednesday sessions kept, and it passed. The trace shows `revision_repair` keeping 4 sessions and the comparison rebuild not accepted, because it scheduled no more minutes. All other scenarios had the same outcomes as run 2. [Run 3 table](evaluation/runs.md#run-3--repair-first-revision-commit-0e2bcb9) · [run 3 trace](evaluation/run-3-trace.jsonl)
+
 ### Offline suite
 
-`npm test` on `e2b1ef5`: **72 passed, 0 failed**. 62 are application tests and 10 are the instructor's starter tests, which do not count toward the requirement.
+`npm test` on `0e2bcb9`: **74 passed, 0 failed**. 64 are application tests and 10 are the instructor's starter tests, which do not count toward the requirement. Before the repair change, on `e2b1ef5`, 72 passed.
 
 | File | Tests | What it covers |
 |---|---|---|
@@ -52,7 +54,7 @@ Run 1 used commit `dfaa302`. Run 2 used `e2b1ef5`, which contains the fixes desc
 | [planner-tools.test.mjs](../tests/planner-tools.test.mjs) | 6 | Tool registry: argument shapes, date-range lock, snapshot isolation |
 | [model-client.test.mjs](../tests/model-client.test.mjs) | 5 | Ollama adapter: malformed, empty and truncated replies, timeouts, unreachable server |
 | [study-planner.test.mjs](../tests/study-planner.test.mjs) | 23 | Agent loop: tool selection, multi-step plans, corrections, budgets, and the E7–E9 regressions |
-| [planner-session.test.mjs](../tests/planner-session.test.mjs) | 10 | Session state, `/unavailable`, `/revise`, failed refresh and recovery |
+| [planner-session.test.mjs](../tests/planner-session.test.mjs) | 12 | Session state, `/unavailable`, `/revise` (repair keeps sessions; rebuild only if it schedules more), failed refresh and recovery |
 | [guardrails.test.mjs](../tests/guardrails.test.mjs) | 6 | The four mandatory guardrail scenarios |
 
 ## Failure Analysis
